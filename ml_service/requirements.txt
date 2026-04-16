@@ -1,0 +1,5 @@
+# ML requirements
+torch
+ultralytics
+scikit-learn
+fastapi
