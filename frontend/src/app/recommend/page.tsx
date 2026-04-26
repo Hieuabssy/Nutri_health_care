@@ -3,20 +3,11 @@ import React, { useState, useEffect } from 'react';
 import MealCard from '@/components/meal/MealCard';
 import { useNutritionStore } from '@/store/nutritionStore';
 import { Meal } from '@/types';
-
-// Mock recommendations
-const MOCK_RECOMMENDATIONS: Meal[] = [
-  { id: 'r1', name: 'Salad Ức Gà', type: 'lunch', date: '', calories: 350, protein: 40, carb: 15, fat: 12, imageUrl: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=400&q=80' },
-  { id: 'r2', name: 'Cá Hồi Áp Chảo', type: 'dinner', date: '', calories: 420, protein: 35, carb: 0, fat: 28, imageUrl: 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?w=400&q=80' },
-  { id: 'r3', name: 'Sinh Tố Bơ Chuối', type: 'snack', date: '', calories: 280, protein: 5, carb: 35, fat: 15, imageUrl: 'https://images.unsplash.com/photo-1623065422900-058e0a30b4da?w=400&q=80' },
-  { id: 'r4', name: 'Bò Bít Tết & Khoai Tây', type: 'dinner', date: '', calories: 650, protein: 50, carb: 45, fat: 30, imageUrl: 'https://images.unsplash.com/photo-1600891964092-4316c288032e?w=400&q=80' },
-  { id: 'r5', name: 'Bánh Mì Trứng Ngải Cứu', type: 'breakfast', date: '', calories: 300, protein: 15, carb: 30, fat: 12, imageUrl: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=400&q=80' },
-  { id: 'r6', name: 'Yến Mạch Sữa Chua', type: 'breakfast', date: '', calories: 250, protein: 12, carb: 35, fat: 5, imageUrl: 'https://images.unsplash.com/photo-1517673132405-a56a62b18caf?w=400&q=80' },
-];
+import { mlApiClient } from '@/lib/api-client';
 
 export default function RecommendPage() {
   const { addMeal } = useNutritionStore();
-  const [goal, setGoal] = useState('lose');
+  const [goal, setGoal] = useState('lose_weight');
   const [mealType, setMealType] = useState('lunch');
   const [maxCal, setMaxCal] = useState(500);
   const [loading, setLoading] = useState(false);
@@ -29,15 +20,35 @@ export default function RecommendPage() {
 
   const fetchRecommendations = async () => {
     setLoading(true);
-    // Simulate API delay
-    await new Promise(res => setTimeout(res, 800));
-    const filtered = MOCK_RECOMMENDATIONS.filter(m => {
-      if (m.type && m.type !== mealType) return false;
-      if (m.calories > maxCal) return false;
-      return true;
-    });
-    setMeals(filtered.length > 0 ? filtered : MOCK_RECOMMENDATIONS.slice(0, 4));
-    setLoading(false);
+    try {
+      const response = await mlApiClient.recommend({
+        goal,
+        max_cal: maxCal,
+        meal_type: mealType,
+        allergies: [],
+        max_cook_time: 30,
+        recently_eaten: [],
+        top_k: 10,
+      });
+      const mappedMeals: Meal[] = response.recommendations.map((item) => ({
+        id: item.food_id,
+        name: item.name,
+        type: mealType as Meal['type'],
+        date: '',
+        calories: Math.round(item.calories_per_person),
+        protein: Number(item.protein.toFixed(1)),
+        carb: Number(item.carb.toFixed(1)),
+        fat: Number(item.fat.toFixed(1)),
+        imageUrl: item.image_url || undefined,
+      }));
+      setMeals(mappedMeals);
+    } catch (error) {
+      console.error(error);
+      setMeals([]);
+      alert('Không lấy được gợi ý từ ml_service. Kiểm tra service ở cổng 8001.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleAdd = (meal: Meal) => {
@@ -56,8 +67,8 @@ export default function RecommendPage() {
         <div className="flex-1 shrink-0">
           <label className="block text-sm text-gray-600 mb-1">Mục tiêu</label>
           <select className="w-full border rounded-md p-2" value={goal} onChange={(e) => setGoal(e.target.value)}>
-            <option value="lose">Giảm cân</option>
-            <option value="gain">Tăng cơ</option>
+            <option value="lose_weight">Giảm cân</option>
+            <option value="gain_muscle">Tăng cơ</option>
             <option value="maintain">Duy trì</option>
           </select>
         </div>

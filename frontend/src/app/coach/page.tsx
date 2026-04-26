@@ -1,6 +1,8 @@
 "use client";
 import React, { useState, useRef, useEffect } from 'react';
 import { Send, Bot, User } from 'lucide-react';
+import { mlApiClient } from '@/lib/api-client';
+import { useNutritionStore } from '@/store/nutritionStore';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -8,6 +10,7 @@ interface Message {
 }
 
 export default function CoachPage() {
+  const { todayMeals, userGoal, streak } = useNutritionStore();
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: 'Xin chào! Tôi là trợ lý dinh dưỡng NutriHealth. Hôm nay tôi có thể giúp gì cho bạn?' }
   ]);
@@ -29,11 +32,35 @@ export default function CoachPage() {
     setLoading(true);
 
     try {
-      await new Promise(res => setTimeout(res, 800));
-      const resMsg: Message = { role: 'assistant', content: 'Dựa trên mục tiêu của bạn, tôi khuyên bạn nên ăn thêm rau xanh và uống đủ nước mỗi ngày.' };
+      const totalCalories = todayMeals.reduce((sum, meal) => sum + meal.calories, 0);
+      const response = await mlApiClient.chat({
+        user_id: 'demo-user',
+        message: text,
+        user_context: {
+          name: 'Bạn',
+          goal:
+            userGoal.goalType === 'lose'
+              ? 'lose_weight'
+              : userGoal.goalType === 'gain'
+                ? 'gain_muscle'
+                : 'maintain',
+          daily_cal_target: userGoal.dailyCalories,
+          daily_remaining_cal: Math.max(userGoal.dailyCalories - totalCalories, 0),
+          today_meals: todayMeals.map((meal) => ({
+            name: meal.name,
+            calories: meal.calories,
+            protein: meal.protein,
+          })),
+          streak,
+          allergies: [],
+        },
+      });
+      const resMsg: Message = { role: 'assistant', content: response.reply || 'Mình chưa có phản hồi phù hợp lúc này.' };
       setMessages(prev => [...prev, resMsg]);
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error(error);
+      const errMsg: Message = { role: 'assistant', content: 'Hiện chưa kết nối được AI Coach từ ml_service. Bạn thử lại sau nhé.' };
+      setMessages(prev => [...prev, errMsg]);
     } finally {
       setLoading(false);
     }

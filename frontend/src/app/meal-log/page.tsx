@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from 'react';
 import { useNutritionStore } from '@/store/nutritionStore';
-import { apiClient } from '@/lib/api-client';
+import { mlApiClient } from '@/lib/api-client';
 import ImageUploader from '@/components/meal/ImageUploader';
 import { Trash2 } from 'lucide-react';
 import { Meal } from '@/types';
@@ -13,20 +13,38 @@ export default function MealLogPage() {
   const handleUpload = async (file: File) => {
     setLoading(true);
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      const mockAnalyzedMeal: Meal = {
-        id: Math.random().toString(),
-        name: 'Món ăn từ ảnh (Phân tích AI)',
+      const response = await mlApiClient.detect(file);
+      const first = response.nutrition_summary[0];
+      const total = response.nutrition_summary.reduce(
+        (acc, item) => {
+          acc.calories += item.estimated_cal;
+          acc.protein += item.protein;
+          acc.carb += item.carb;
+          acc.fat += item.fat;
+          return acc;
+        },
+        { calories: 0, protein: 0, carb: 0, fat: 0 }
+      );
+
+      if (!first) {
+        alert('Không nhận diện được món ăn trong ảnh.');
+        return;
+      }
+
+      const analyzedMeal: Meal = {
+        id: Math.random().toString(36).slice(2),
+        name: response.nutrition_summary.map(item => item.food_name).join(', '),
         type: 'lunch',
         date: new Date().toISOString(),
-        calories: 500,
-        protein: 25,
-        carb: 55,
-        fat: 18,
+        calories: Math.round(total.calories),
+        protein: Number(total.protein.toFixed(1)),
+        carb: Number(total.carb.toFixed(1)),
+        fat: Number(total.fat.toFixed(1)),
       };
-      addMeal(mockAnalyzedMeal);
-    } catch (e) {
-      console.error(e);
+      addMeal(analyzedMeal);
+    } catch (error) {
+      console.error(error);
+      alert('Phân tích ảnh thất bại. Kiểm tra ml_service đang chạy ở cổng 8001.');
     } finally {
       setLoading(false);
     }

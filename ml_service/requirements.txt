@@ -1,5 +1,14 @@
-# ML requirements
-torch
-ultralytics
-scikit-learn
-fastapi
+# ML + API runtime requirements (pinned)
+fastapi==0.115.5
+uvicorn==0.32.0
+ultralytics==8.3.24
+torch==2.5.1
+scikit-learn==1.5.2
+numpy==2.1.3
+pandas==2.2.3
+pillow==11.0.0
+httpx==0.27.2
+google-generativeai==0.8.3
+pydantic==2.9.2
+pydantic-settings==2.6.1
+python-multipart==0.0.12
